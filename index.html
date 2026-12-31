@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101014">
+<title>Glow Up</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101014;color:#fff;
+ font-family:Arial,sans-serif;padding:22px;
+}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:30px;margin:12px 0}
+p{color:#aaa}
+.card{
+ background:#1b1b23;border:1px solid #30303b;
+ border-radius:17px;padding:17px;margin:15px 0;
+}
+.progress{
+ height:9px;background:#333;border-radius:20px;overflow:hidden;
+}
+#bar{height:100%;width:0;background:#a78bfa;transition:.3s}
+.goal{
+ display:flex;align-items:center;gap:12px;
+ padding:13px 0;border-bottom:1px solid #30303b;
+}
+.goal:last-child{border:0}
+.goal input[type=checkbox]{width:21px;height:21px;accent-color:#a78bfa}
+.goal label{flex:1}
+.goal small{display:block;color:#888;margin-top:5px}
+input,button{
+ border:0;border-radius:10px;padding:12px;font-size:15px;
+}
+input[type=text],input[type=time]{
+ background:#292934;color:white;min-width:0;
+}
+button{background:#a78bfa;color:#171321;font-weight:bold}
+.add{display:flex;gap:8px;margin-top:12px}
+.add input{flex:1;width:50%}
+.secondary{background:#333;color:white;margin-top:10px}
+#date{color:#aaa;font-size:14px}
+footer{color:#777;text-align:center;font-size:12px;margin:30px 0}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <p>ТВОЙ ПУТЬ К ЛУЧШЕЙ ВЕРСИИ СЕБЯ</p>
+  <h1>Glow Up ✨</h1>
+  <div id="date"></div>
+ </div>
+ <div style="font-size:32px">🌙</div>
+</header>
+
+<div class="card">
+ <h3>Прогресс за сегодня</h3>
+ <h2 id="percent">0%</h2>
+ <div class="progress"><div id="bar"></div></div>
+ <p id="count">Выполнено 0 из 0</p>
+</div>
+
+<div class="card">
+ <h3>Мои привычки</h3>
+ <div id="goals"></div>
+ <div class="add">
+  <input id="newGoal" type="text" placeholder="Новая привычка...">
+  <button onclick="addGoal()">+</button>
+ </div>
+</div>
+
+<div class="card">
+ <h3>🔔 Напоминания</h3>
+ <p>Укажи время рядом с привычкой. Разреши уведомления.</p>
+ <button onclick="enableNotifications()">Включить уведомления</button>
+ <p id="status">Уведомления пока не включены</p>
+</div>
+
+<div class="card">
+ <h3>Моя мотивация</h3>
+ <p>Не нужно быть идеальным. Главное — становиться лучше шаг за шагом.</p>
+ <button class="secondary" onclick="newQuote()">Новая мотивация</button>
+ <p id="quote">Дисциплина создаёт результат.</p>
+</div>
+
+<footer>GLOW UP • ТВОЙ ЛИЧНЫЙ ТРЕКЕР</footer>
+
+<script>
+const defaults = [
+ "Утренний уход за собой",
+ "Физическая активность",
+ "Полезное питание",
+ "Выполнить учебные задачи",
+ "Вечерний уход за собой",
+ "Лечь спать вовремя"
+];
+
+let goals = JSON.parse(localStorage.getItem("glowGoals") || "null");
+if(!goals) goals = defaults.map(name=>({name,done:false,time:""}));
+
+function save(){
+ localStorage.setItem("glowGoals",JSON.stringify(goals));
+ render();
+}
+
+function render(){
+ const box=document.getElementById("goals");
+ box.innerHTML="";
+ goals.forEach((g,i)=>{
+  const div=document.createElement("div");
+  div.className="goal";
+
+  const check=document.createElement("input");
+  check.type="checkbox";
+  check.checked=g.done;
+  check.onchange=()=>{g.done=check.checked;save()};
+
+  const label=document.createElement("label");
+  label.textContent=g.name;
+
+  const time=document.createElement("input");
+  time.type="time";
+  time.value=g.time;
+  time.title="Время напоминания";
+  time.onchange=()=>{g.time=time.value;save()};
+
+  div.append(check,label,time);
+  box.append(div);
+ });
+
+ const done=goals.filter(g=>g.done).length;
+ const percent=goals.length?Math.round(done/goals.length*100):0;
+ document.getElementById("percent").textContent=percent+"%";
+ document.getElementById("bar").style.width=percent+"%";
+ document.getElementById("count").textContent=
+  `Выполнено ${done} из ${goals.length}`;
+ localStorage.setItem("glowGoals",JSON.stringify(goals));
+}
+
+function addGoal(){
+ const input=document.getElementById("newGoal");
+ const name=input.value.trim();
+ if(!name)return;
+ goals.push({name,done:false,time:""});
+ input.value="";
+ save();
+}
+
+async function enableNotifications(){
+ if(!("Notification" in window)){
+  document.getElementById("status").textContent="Браузер не поддерживает уведомления";
+  return;
+ }
+ const result=await Notification.requestPermission();
+ document.getElementById("status").textContent=
+ result==="granted"?"Уведомления разрешены!":"Разрешение не получено";
+}
+
+let sent={};
+function checkReminders(){
+ if(!("Notification" in window)||Notification.permission!=="granted")return;
+ const now=new Date();
+ const current=now.getHours().toString().padStart(2,"0")+":"+
+ now.getMinutes().toString().padStart(2,"0");
+ const day=now.toDateString();
+ goals.forEach((g,i)=>{
+  const key=day+"-"+i+"-"+current;
+  if(g.time===current&&!g.done&&!sent[key]){
+   new Notification("Glow Up ✨",{body:"Время: "+g.name});
+   sent[key]=true;
+  }
+ });
+}
+setInterval(checkReminders,15000);
+
+const quotes=[
+ "Дисциплина создаёт результат.",
+ "Маленькие шаги приводят к большим переменам.",
+ "Не сравнивай свой путь с чужим.",
+ "Сегодня — хороший день, чтобы начать.",
+ "Постоянство важнее идеальности."
+];
+function newQuote(){
+ document.getElementById("quote").textContent=
+ quotes[Math.floor(Math.random()*quotes.length)];
+}
+
+document.getElementById("date").textContent=
+ new Date().toLocaleDateString("ru-RU",{
+ weekday:"long",day:"numeric",month:"long"
+});
+render();
+</script>
+</body>
+</html>
